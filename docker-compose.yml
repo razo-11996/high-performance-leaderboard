@@ -1,0 +1,34 @@
+name: high-performance-leaderboard
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+
+  api:
+    build: .
+    command: ["node", "dist/server.js"]
+    environment:
+      PORT: 3000
+      REDIS_URL: redis://redis:6379
+      LEADERBOARD_KEY: leaderboard:current
+      RANK_CHANGE_CHANNEL: leaderboard:rank-changed
+      SCORE_MODE: greater_only
+      LOG_LEVEL: info
+    depends_on:
+      redis: { condition: service_healthy }
+    ports: ["3000:3000"]
+
+  loadgen:
+    build: .
+    command: ["node", "dist/loadgen.js"]
+    environment:
+      REDIS_URL: redis://redis:6379
+      LEADERBOARD_KEY: leaderboard:current
+      LOG_LEVEL: info
+    depends_on:
+      redis: { condition: service_healthy }
